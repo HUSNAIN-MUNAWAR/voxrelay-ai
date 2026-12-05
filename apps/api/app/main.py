@@ -1496,16 +1496,18 @@ def create_follow_up(
 
 
 @app.websocket(f"{settings.api_prefix}/ws/calls/{{call_id}}")
-async def websocket_call(websocket: WebSocket, call_id: str, token: str | None = None) -> None:
-    await websocket.accept()
+async def websocket_call(websocket: WebSocket, call_id: str) -> None:
+    # Browser WebSocket clients cannot set arbitrary headers, so the bearer
+    # value is carried in the handshake subprotocol list rather than a URL.
+    # Query strings are routinely retained by access logs and browser history.
+    offered = list(websocket.scope.get("subprotocols", []))
+    token = offered[1] if len(offered) >= 2 and offered[0] == "bearer" else None
+    if not token:
+        await websocket.close(code=4401)
+        return
+    await websocket.accept(subprotocol="bearer")
     db = SessionLocal()
     try:
-        if not token:
-            await websocket.send_json(
-                {"type": "error", "detail": "token query parameter is required"}
-            )
-            await websocket.close(code=4401)
-            return
         from app.security import _principal_from_token, has_permission
 
         try:

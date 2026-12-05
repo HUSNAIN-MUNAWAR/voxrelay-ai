@@ -24,7 +24,9 @@ def test_phase3_event_envelope_trace_and_redacted_notes() -> None:
         call_id = created.json()["call"]["id"]
         token = headers["Authorization"].split(" ", 1)[1]
         events: list[dict[str, object]] = []
-        with client.websocket_connect(f"/api/v1/ws/calls/{call_id}?token={token}") as websocket:
+        with client.websocket_connect(
+            f"/api/v1/ws/calls/{call_id}", subprotocols=["bearer", token]
+        ) as websocket:
             while True:
                 try:
                     events.append(websocket.receive_json())

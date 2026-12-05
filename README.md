@@ -285,7 +285,7 @@ POST /api/v1/auth/login
 POST /api/v1/auth/switch-workspace
 GET  /api/v1/calls
 POST /api/v1/voice-agents/{id}/simulate
-WS   /api/v1/ws/calls/{call_id}?token=...
+WS   /api/v1/ws/calls/{call_id}  (subprotocols: ["bearer", access_token])
 POST /api/v1/calls/{id}/takeover
 POST /api/v1/calls/{id}/transfer
 POST /api/v1/calls/{id}/cancel

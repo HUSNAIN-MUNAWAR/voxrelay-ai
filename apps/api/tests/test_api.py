@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from app.main import app
 
@@ -92,7 +93,9 @@ def test_deterministic_call_websocket_persists_transcript_and_entities(client: T
     call_id = response.json()["call"]["id"]
     token = headers["Authorization"].split(" ", 1)[1]
     events: list[dict[str, object]] = []
-    with client.websocket_connect(f"/api/v1/ws/calls/{call_id}?token={token}") as websocket:
+    with client.websocket_connect(
+        f"/api/v1/ws/calls/{call_id}", subprotocols=["bearer", token]
+    ) as websocket:
         while True:
             try:
                 events.append(websocket.receive_json())
@@ -105,6 +108,22 @@ def test_deterministic_call_websocket_persists_transcript_and_entities(client: T
     assert detail.json()["lead"] is not None
     assert detail.json()["appointment"] is not None
     assert detail.json()["entities"]
+
+
+def test_call_websocket_rejects_query_string_tokens(client) -> None:
+    headers = login(client, "ops@voxrelay.demo")
+    response = client.post(
+        "/api/v1/voice-agents/agent-clinic/simulate",
+        headers=headers,
+        json={"scenario": "clinic_booking"},
+    )
+    assert response.status_code == 201
+    call_id = response.json()["call"]["id"]
+    token = headers["Authorization"].split(" ", 1)[1]
+    with pytest.raises(WebSocketDisconnect) as error:
+        with client.websocket_connect(f"/api/v1/ws/calls/{call_id}?token={token}"):
+            pass
+    assert error.value.code == 4401
 
 
 def test_emergency_routing_and_supervisor_takeover_are_audited(client: TestClient) -> None:
