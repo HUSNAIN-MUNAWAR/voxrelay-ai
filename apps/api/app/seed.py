@@ -802,11 +802,11 @@ def seed_demo(db: Session) -> None:
             settings_json={"fully_local": True, "synthetic": True},
         )
         for provider_type, provider_name in [
-            ("stt", "Deepgram-compatible adapter"),
-            ("tts", "ElevenLabs-compatible adapter"),
-            ("crm", "HubSpot adapter"),
-            ("calendar", "Google Calendar-compatible adapter"),
-            ("webhook", "Generic webhook adapter"),
+            ("stt", "Unconfigured external STT adapter"),
+            ("tts", "Unconfigured external TTS adapter"),
+            ("crm", "Unconfigured external CRM adapter"),
+            ("calendar", "Unconfigured external calendar adapter"),
+            ("webhook", "Unconfigured external webhook adapter"),
         ]:
             ensure(
                 db,
@@ -820,7 +820,11 @@ def seed_demo(db: Session) -> None:
                 credential_state="not_configured",
                 failure_count=0,
                 retry_policy={"max_attempts": 3, "backoff": "exponential"},
-                settings_json={"optional_adapter": True},
+                settings_json={
+                    "optional_adapter": True,
+                    "configured": False,
+                    "capability": "unavailable",
+                },
             )
 
     # Integration and review data that makes reliability and governance workflows demonstrable.

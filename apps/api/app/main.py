@@ -314,18 +314,7 @@ class CoachingInput(BaseModel):
 
 @app.on_event("startup")
 def bootstrap() -> None:
-    insecure_secrets = {
-        "change-me-in-production",
-        "development-only-change-me",
-        "production-change-me",
-    }
-    if (
-        settings.environment not in {"development", "test"}
-        and settings.jwt_secret in insecure_secrets
-    ):
-        raise RuntimeError(
-            "JWT_SECRET must be replaced before starting a non-development VoxRelay environment"
-        )
+    settings.validate_runtime_configuration()
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
@@ -469,6 +458,21 @@ def job_dict(job: IntegrationJob) -> dict[str, Any]:
     }
 
 
+def provider_capability(provider: ProviderConfig) -> dict[str, Any]:
+    local_demo = (
+        provider.provider_type == "telephony_orchestration"
+        and bool((provider.settings_json or {}).get("fully_local"))
+        and bool((provider.settings_json or {}).get("synthetic"))
+    )
+    return {
+        "mode": "deterministic_local" if local_demo else "unconfigured_optional_adapter",
+        "available": local_demo,
+        "production_ready": False,
+        "neural_speech": False,
+        "evidence": "synthetic local behavior only" if local_demo else "no adapter configured",
+    }
+
+
 def _workspace_memberships(db: Session, user_id: str) -> list[dict[str, Any]]:
     records = (
         db.query(OrganizationMembership, Organization)
@@ -496,7 +500,7 @@ def _issue_login_payload(
         "access_token": create_access_token(user, organization_id, role),
         "refresh_token": create_refresh_session(db, user, organization_id),
         "token_type": "bearer",
-        "demo_mode": True,
+        "demo_mode": settings.demo_mode,
         "user": {"id": user.id, "email": user.email, "name": user.name, "role": role},
         "workspace": {"organization_id": organization_id, "role": role},
         "workspaces": _workspace_memberships(db, user.id),
@@ -1517,7 +1521,9 @@ async def websocket_call(websocket: WebSocket, call_id: str) -> None:
             await websocket.close(code=4401)
             return
         if not has_permission(principal, "calls:read"):
-            await websocket.send_json({"type": "error", "detail": "Call read permission is required"})
+            await websocket.send_json(
+                {"type": "error", "detail": "Call read permission is required"}
+            )
             await websocket.close(code=4403)
             return
         call = db.get(CallSession, call_id)
@@ -2788,6 +2794,7 @@ def providers(
                 "failure_count": item.failure_count,
                 "retry_policy": item.retry_policy,
                 "settings": item.settings_json,
+                "capability": provider_capability(item),
             }
             for item in items
         ]
@@ -2803,14 +2810,15 @@ def test_provider(
     provider = require_org_record(
         db.get(ProviderConfig, provider_id), current.organization_id, "Provider"
     )
-    provider.last_health_check = datetime.utcnow()
-    if provider.status == "demo_provider":
+    local_demo = provider_capability(provider)["available"]
+    if local_demo:
+        provider.last_health_check = datetime.utcnow()
         provider.last_success_at = datetime.utcnow()
-        outcome = "Local deterministic provider test passed."
+        result = "synthetic_pass"
+        outcome = "Synthetic local provider test passed; no production provider was contacted."
     else:
-        outcome = (
-            "Adapter boundary reachable in demo mode; no credentialed external request was made."
-        )
+        result = "not_run"
+        outcome = "Provider is not configured; no provider request or capability check was made."
     audit(
         db,
         current.organization_id,
@@ -2820,7 +2828,13 @@ def test_provider(
         provider.id,
     )
     db.commit()
-    return {"provider_id": provider.id, "status": provider.status, "outcome": outcome}
+    return {
+        "provider_id": provider.id,
+        "status": provider.status,
+        "result": result,
+        "outcome": outcome,
+        "capability": provider_capability(provider),
+    }
 
 
 @app.post(f"{settings.api_prefix}/providers/{{provider_id}}/action")
@@ -2837,9 +2851,15 @@ def provider_action(
         raise HTTPException(
             status_code=422, detail="Only safe demo statuses can be selected without credentials"
         )
-    provider.status = payload.status or (
+    next_status = payload.status or (
         "disabled" if provider.status != "disabled" else "not_configured"
     )
+    if next_status == "demo_provider" and not provider_capability(provider)["available"]:
+        raise HTTPException(
+            status_code=422,
+            detail="Only the fully local synthetic provider can use demo_provider status",
+        )
+    provider.status = next_status
     audit(
         db,
         current.organization_id,
