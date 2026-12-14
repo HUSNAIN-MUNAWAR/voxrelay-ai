@@ -13,6 +13,8 @@
 
 VoxRelay AI is a runnable FastAPI and Next.js monorepo that demonstrates how voice automation can be operated as an observable business system instead of a prompt-only demo. It makes the call lifecycle visible from deterministic inbound simulation through consent, routing, lead capture, booking, CRM delivery, human takeover, quality review, coaching, release governance, reporting, and audit history.
 
+The latest bounded frontend interaction audit is recorded in [`docs/UI_RUNTIME_AUDIT_2026-12-14.md`](docs/UI_RUNTIME_AUDIT_2026-12-14.md). It records the functional local calls filters and keeps browser/build evidence separate from the synthetic demo dataset.
+
 All demo records, users, organizations, transcripts, and screenshots in this repository are synthetic sample data generated for local demonstration.
 
 ## Measured local voice runtime
