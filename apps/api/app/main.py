@@ -19,7 +19,7 @@ from fastapi import (
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -1090,7 +1090,21 @@ def list_calls(
 ) -> dict[str, Any]:
     query = db.query(CallSession).filter(CallSession.organization_id == current.organization_id)
     if q:
-        query = query.filter(CallSession.caller_name.ilike(f"%{q}%"))
+        needle = f"%{q}%"
+        query = query.outerjoin(
+            VoiceAgent,
+            (VoiceAgent.id == CallSession.agent_id)
+            & (VoiceAgent.organization_id == current.organization_id),
+        ).filter(
+            or_(
+                CallSession.caller_name.ilike(needle),
+                CallSession.caller_phone.ilike(needle),
+                CallSession.outcome.ilike(needle),
+                CallSession.status.ilike(needle),
+                CallSession.scenario.ilike(needle),
+                VoiceAgent.name.ilike(needle),
+            )
+        )
     if outcome:
         query = query.filter(CallSession.outcome == outcome)
     if status:

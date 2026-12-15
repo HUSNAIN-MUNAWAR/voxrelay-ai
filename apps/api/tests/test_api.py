@@ -57,6 +57,31 @@ def test_health_login_and_workspace_membership(client: TestClient) -> None:
     )
 
 
+def test_call_search_matches_phone_without_cross_tenant_results(client: TestClient) -> None:
+    admin_headers = login(client)
+    northstar_calls = client.get("/api/v1/calls", headers=admin_headers).json()["items"]
+    target = northstar_calls[0]
+
+    phone_matches = client.get(
+        "/api/v1/calls",
+        params={"q": target["caller_phone"]},
+        headers=admin_headers,
+    )
+    assert phone_matches.status_code == 200
+    assert target["id"] in {call["id"] for call in phone_matches.json()["items"]}
+    assert all(call["organization_id"] == "org-northstar" for call in phone_matches.json()["items"])
+
+    carebridge_headers = workspace_token(client, admin_headers, "org-carebridge")
+    assert (
+        client.get(
+            "/api/v1/calls",
+            params={"q": target["caller_phone"]},
+            headers=carebridge_headers,
+        ).json()["items"]
+        == []
+    )
+
+
 def test_cross_tenant_call_lead_agent_and_report_access_is_blocked(client: TestClient) -> None:
     admin_headers = login(client)
     northstar_calls = client.get("/api/v1/calls", headers=admin_headers).json()["items"]
