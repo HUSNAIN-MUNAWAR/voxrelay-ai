@@ -38,7 +38,7 @@ export default function CallsInbox() {
     });
   }, [active, highConfidenceOnly, q, tag]);
 
-  const selected = visibleCalls[0] || calls[0];
+  const selected = visibleCalls[0] || null;
 
   return (
     <>
@@ -79,7 +79,7 @@ export default function CallsInbox() {
           <div className="grid grid-cols-[1.4fr_.8fr_.7fr_.7fr_.5fr] gap-3 border-b border-white/[.07] px-5 py-3 text-[10px] font-semibold uppercase tracking-[.13em] text-slate-500"><span>Caller &amp; intent</span><span>Outcome</span><span>Quality</span><span>Duration</span><span>Time</span></div>
           <div>
             {visibleCalls.length === 0 ? <div className="px-5 py-12 text-center text-sm text-slate-500">No calls match the selected filters.</div> : visibleCalls.map((call) => (
-              <Link href="/dashboard/review" key={call.id} className={cn('grid grid-cols-[1.4fr_.8fr_.7fr_.7fr_.5fr] items-center gap-3 border-b border-white/[.06] px-5 py-4 text-sm transition hover:bg-white/[.025]', selected.id === call.id ? 'bg-violet-300/[.035]' : '')}>
+              <Link href="/dashboard/review" key={call.id} className={cn('grid grid-cols-[1.4fr_.8fr_.7fr_.7fr_.5fr] items-center gap-3 border-b border-white/[.06] px-5 py-4 text-sm transition hover:bg-white/[.025]', selected?.id === call.id ? 'bg-violet-300/[.035]' : '')}>
                 <div className="min-w-0"><div className="flex items-center gap-2"><span className={call.state === 'Live' ? 'status-dot' : 'h-2 w-2 rounded-full bg-slate-600'} /><p className="truncate font-medium">{call.caller}</p></div><p className="mt-1 truncate pl-4 text-xs text-slate-500">{call.phone} • {call.agent}</p></div>
                 <div><Badge tone={call.state === 'Escalated' ? 'danger' : call.outcome.includes('Booking') ? 'lime' : call.state === 'Live' ? 'cyan' : 'muted'}>{call.outcome}</Badge></div>
                 <div><p className="text-sm text-slate-200">{call.quality}</p><p className="mt-1 text-[10px] text-slate-500">lead {call.score}</p></div>
@@ -89,10 +89,12 @@ export default function CallsInbox() {
           </div>
         </Panel>
         <Panel className="p-5">
-          <div className="flex items-start justify-between"><div><p className="text-sm font-medium">Selected call</p><p className="mt-1 text-xs text-slate-500">First match in the current local demo dataset</p></div><Badge tone="cyan">{selected.state}</Badge></div>
-          <div className="mt-5 flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-cyan-300/10 text-cyan-100"><UserRound size={18} /></div><div><p className="font-medium">{selected.caller}</p><p className="mt-1 text-xs text-slate-500">{selected.phone}</p></div></div>
-          <div className="mt-5 space-y-4 border-t border-white/[.07] pt-5 text-sm"><p className="flex justify-between"><span className="text-slate-500">Agent</span><span>{selected.agent}</span></p><p className="flex justify-between"><span className="text-slate-500">Outcome</span><span>{selected.outcome}</span></p><p className="flex justify-between"><span className="text-slate-500">Transcript</span><span className="text-lime-200">Available</span></p><p className="flex justify-between"><span className="text-slate-500">Quality score</span><span>{selected.quality}/100</span></p></div>
-          <Link href="/dashboard/review" className="mt-6 block rounded-xl bg-white px-4 py-2.5 text-center text-sm font-semibold text-[#111326]">Open review workspace</Link>
+          {selected ? <>
+            <div className="flex items-start justify-between"><div><p className="text-sm font-medium">Selected call</p><p className="mt-1 text-xs text-slate-500">First match in the current local demo dataset</p></div><Badge tone="cyan">{selected.state}</Badge></div>
+            <div className="mt-5 flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-cyan-300/10 text-cyan-100"><UserRound size={18} /></div><div><p className="font-medium">{selected.caller}</p><p className="mt-1 text-xs text-slate-500">{selected.phone}</p></div></div>
+            <div className="mt-5 space-y-4 border-t border-white/[.07] pt-5 text-sm"><p className="flex justify-between"><span className="text-slate-500">Agent</span><span>{selected.agent}</span></p><p className="flex justify-between"><span className="text-slate-500">Outcome</span><span>{selected.outcome}</span></p><p className="flex justify-between"><span className="text-slate-500">Transcript</span><span className="text-lime-200">Available</span></p><p className="flex justify-between"><span className="text-slate-500">Quality score</span><span>{selected.quality}/100</span></p></div>
+            <Link href="/dashboard/review" className="mt-6 block rounded-xl bg-white px-4 py-2.5 text-center text-sm font-semibold text-[#111326]">Open review workspace</Link>
+          </> : <div role="status" aria-live="polite" className="flex min-h-56 flex-col items-center justify-center text-center"><div className="grid h-10 w-10 place-items-center rounded-xl bg-white/[.04] text-slate-500"><Search size={18} /></div><p className="mt-4 text-sm font-medium text-slate-300">No call selected</p><p className="mt-2 max-w-xs text-xs leading-5 text-slate-500">Adjust the active filters or search term to inspect a matching call.</p></div>}
         </Panel>
       </div>
     </>
