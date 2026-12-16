@@ -60,7 +60,14 @@ def test_health_login_and_workspace_membership(client: TestClient) -> None:
 def test_call_search_matches_phone_without_cross_tenant_results(client: TestClient) -> None:
     admin_headers = login(client)
     northstar_calls = client.get("/api/v1/calls", headers=admin_headers).json()["items"]
-    target = northstar_calls[0]
+    carebridge_headers = workspace_token(client, admin_headers, "org-carebridge")
+    carebridge_calls = client.get("/api/v1/calls", headers=carebridge_headers).json()["items"]
+    carebridge_phones = {call["caller_phone"] for call in carebridge_calls}
+    target = next(
+        (call for call in northstar_calls if call["caller_phone"] not in carebridge_phones),
+        None,
+    )
+    assert target is not None, "seed data must include a phone unique to the Northstar workspace"
 
     phone_matches = client.get(
         "/api/v1/calls",
@@ -71,7 +78,6 @@ def test_call_search_matches_phone_without_cross_tenant_results(client: TestClie
     assert target["id"] in {call["id"] for call in phone_matches.json()["items"]}
     assert all(call["organization_id"] == "org-northstar" for call in phone_matches.json()["items"])
 
-    carebridge_headers = workspace_token(client, admin_headers, "org-carebridge")
     assert (
         client.get(
             "/api/v1/calls",
